@@ -86,7 +86,7 @@ GUESTS: dict[str, str] = {}          # guest display name -> house (kept in the 
 # Tournament
 # ---------------------------------------------------------------------------
 # Days after matchday 1 on which each fixture is played (Thu 17, Fri 18, Mon 21, Tue 22).
-SCHEDULE = {"L1": 0, "L2": 1, "L3": 1, "QF1": 4, "QF2": 4, "SF": 4, "F": 5}
+SCHEDULE = {"L1": 0, "L21": 0, "L22": 1, "L3": 1, "QF1": 4, "QF2": 4, "SF": 4, "F": 5}
 
 
 def date_for(fid: str) -> str:
@@ -121,7 +121,7 @@ def new_tournament() -> dict:
             if random.random() < 0.5:
                 x, y = y, x
             fixtures.append({"id": f"L{r + 1}{g + 1}", "stage": "league", "label": f"Matchday {r + 1}",
-                             "date": date_for(f"L{r + 1}"), "a": x, "b": y, "result": None})
+                             "date": date_for(f"L{r + 1}{g + 1}"), "a": x, "b": y, "result": None})
     ko = [
         ("QF1", "qf", "Quarter-final 1 · Qualifier", 3, "1st in the league", "2nd in the league"),
         ("QF2", "qf", "Quarter-final 2 · Eliminator", 3, "3rd in the league", "4th in the league"),
