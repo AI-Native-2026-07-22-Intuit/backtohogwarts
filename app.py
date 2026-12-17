@@ -70,10 +70,10 @@ WIN_PTS, DRAW_PTS, LOSS_PTS = 3, 1, 0
 # ---------------------------------------------------------------------------
 HOUSES = ["Gryffindor", "Slytherin", "Ravenclaw", "Hufflepuff"]
 HOUSE_MEMBERS = {
-    "Gryffindor": ["Ayush", "Het", "Gauri", "Chirag", "Geetika", "Utkarsh", "Riapreet"],
-    "Slytherin": ["Poorva", "Chinmay", "Siddhant", "Jayesh", "Riya Aggarwal", "Mehul", "Sahil"],
-    "Ravenclaw": ["Hridam", "Charan", "Kartik", "Asmi", "Shagun", "Sameer", "Sasanka"],
-    "Hufflepuff": ["Anushka", "Suhas", "Archit", "Sayali", "Parikshith", "Anamika"],
+    "Gryffindor": ["Alex", "Chase", "Daniel", "Matt"],
+    "Slytherin": ["Allen", "Arsh", "Menar", "Richie"],
+    "Ravenclaw": ["Jake", "Om", "Pranav", "Sebastian"],
+    "Hufflepuff": ["Aarush", "Braullio", "Sameer", "Will"],
 }
 NAME_TO_HOUSE = {}
 for _h, _m in HOUSE_MEMBERS.items():
