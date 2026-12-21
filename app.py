@@ -7,14 +7,8 @@ is kept, and the one-night bracket is replaced by a multi-day tournament.
   * One shared host screen (on the call) plus one device per player.
   * Every player flies their own broom. 3-minute matches; the Golden Snitch
     is released with 40 seconds left and is worth 150.
-  * League stage: every house plays every other house once (6 games).
-    Win 3, draw 1, loss 0. Ties on the table go to points difference.
-  * Knockouts (everybody qualifies, but league position matters):
-        Quarter-final 1  "Qualifier"   1st v 2nd  -> winner straight to the Final
-        Quarter-final 2  "Eliminator"  3rd v 4th  -> loser is out
-        Semi-final                     loser QF1 v winner QF2
-        Final                          winner QF1 v winner SF
-    A knockout level at full time goes to GOLDEN GOAL: first score wins.
+  * Two semi-finals, drawn at random, then the Final between the two winners.
+  * A match level at full time goes to GOLDEN GOAL: first score wins.
 
 The tournament is saved to tournament.json after every change. Hosting on a
 free tier that wipes the disk on sleep is fine too: the host's browser keeps
@@ -38,7 +32,7 @@ HOST_PIN = os.environ.get("HOST_PIN", "9110")
 ALLOW_GUESTS = os.environ.get("ALLOW_GUESTS", "1") not in ("0", "false", "False", "")
 _HERE = os.path.dirname(os.path.abspath(__file__))
 DATA_FILE = os.environ.get("DATA_FILE", os.path.join(_HERE, "tournament.json"))
-START_DATE = os.environ.get("START_DATE", "2026-12-17")   # matchday 1
+START_DATE = os.environ.get("TOURNAMENT_DATE", "2026-12-21")   # semi-final day
 
 # ---------------------------------------------------------------------------
 # Tunables (unchanged from the original game)
@@ -85,12 +79,13 @@ GUESTS: dict[str, str] = {}          # guest display name -> house (kept in the 
 # ---------------------------------------------------------------------------
 # Tournament
 # ---------------------------------------------------------------------------
-# Days after matchday 1 on which each fixture is played (Thu 17, Fri 18, Mon 21, Tue 22).
-SCHEDULE = {"L1": 0, "L21": 0, "L22": 1, "L3": 1, "QF1": 4, "QF2": 4, "SF": 4, "F": 5}
+# Days after START_DATE on which each fixture is played: semis Mon 21, Final Tue 22.
+FORMAT = "semis-final"
+SCHEDULE = {"SF1": 0, "SF2": 0, "F": 1}
 
 
 def date_for(fid: str) -> str:
-    return _day(SCHEDULE.get(fid, SCHEDULE.get(fid[:2], 0)))
+    return _day(SCHEDULE.get(fid, 0))
 
 
 def apply_dates(t: dict):
@@ -106,39 +101,24 @@ def _day(offset: int) -> str:
 
 
 def new_tournament() -> dict:
-    """Random draw for the league. Circle method on a shuffled list gives three
-    matchdays in which every house plays exactly once; the matchdays, and who
-    starts on which end, are shuffled too."""
-    hs = HOUSES[:]
-    random.shuffle(hs)
-    a, b, c, d = hs
-    rounds = [[(a, b), (c, d)], [(a, c), (b, d)], [(a, d), (b, c)]]
-    random.shuffle(rounds)
-    fixtures = []
-    for r, pairs in enumerate(rounds):
-        random.shuffle(pairs)
-        for g, (x, y) in enumerate(pairs):
-            if random.random() < 0.5:
-                x, y = y, x
-            fixtures.append({"id": f"L{r + 1}{g + 1}", "stage": "league", "label": f"Matchday {r + 1}",
-                             "date": date_for(f"L{r + 1}{g + 1}"), "a": x, "b": y, "result": None})
-    ko = [
-        ("QF1", "qf", "Quarter-final 1 · Qualifier", 3, "1st in the league", "2nd in the league"),
-        ("QF2", "qf", "Quarter-final 2 · Eliminator", 3, "3rd in the league", "4th in the league"),
-        ("SF", "sf", "Semi-final", 4, "Loser of QF1", "Winner of QF2"),
-        ("F", "final", "THE FINAL", 5, "Winner of QF1", "Winner of the Semi-final"),
+    """Random draw: four houses shuffled into two semi-finals."""
+    a, b, c, d = random.sample(HOUSES, 4)
+    fixtures = [
+        {"id": "SF1", "stage": "sf", "label": "Semi-final 1", "date": date_for("SF1"),
+         "a": a, "b": b, "result": None},
+        {"id": "SF2", "stage": "sf", "label": "Semi-final 2", "date": date_for("SF2"),
+         "a": c, "b": d, "result": None},
+        {"id": "F", "stage": "final", "label": "THE FINAL", "date": date_for("F"),
+         "a": None, "b": None, "srcA": "Winner of Semi-final 1", "srcB": "Winner of Semi-final 2", "result": None},
     ]
-    for fid, stage, label, off, sa, sb in ko:
-        fixtures.append({"id": fid, "stage": stage, "label": label, "date": date_for(fid),
-                         "a": None, "b": None, "srcA": sa, "srcB": sb, "result": None})
-    return {"created": time.time(), "rev": 0, "fixtures": fixtures, "stats": {}, "guests": {}}
+    return {"format": FORMAT, "created": time.time(), "rev": 0, "fixtures": fixtures, "stats": {}, "guests": {}}
 
 
 def load_tournament() -> dict:
     try:
         with open(DATA_FILE, encoding="utf-8") as fh:
             t = json.load(fh)
-        if isinstance(t, dict) and t.get("fixtures"):
+        if isinstance(t, dict) and t.get("fixtures") and t.get("format") == FORMAT:
             apply_dates(t)
             return t
     except (OSError, ValueError):
@@ -223,19 +203,11 @@ def loser_of(fid):
 
 
 def resolve_knockouts():
-    """Fill in who plays in each knockout tie as soon as it is known. A tie
-    already played keeps the teams it was played with."""
-    table = [r["house"] for r in standings()] if league_done() else None
-    want = {
-        "QF1": (table[0], table[1]) if table else (None, None),
-        "QF2": (table[2], table[3]) if table else (None, None),
-        "SF": (loser_of("QF1"), winner_of("QF2")),
-        "F": (winner_of("QF1"), winner_of("SF")),
-    }
-    for fid, (a, b) in want.items():
-        f = fx(fid)
-        if f and not played(f):
-            f["a"], f["b"] = a, b
+    """Put the two semi-final winners into the Final once both are known.
+    A Final already played keeps the teams it was played with."""
+    f = fx("F")
+    if f and not played(f):
+        f["a"], f["b"] = winner_of("SF1"), winner_of("SF2")
 
 
 def playable(f) -> bool:
@@ -806,14 +778,7 @@ async def host_action(action: str, payload: dict):
         if f and played(f):
             # clearing a result also clears anything downstream that depended on it
             f["result"] = None
-            order = ["QF1", "QF2", "SF", "F"]
-            if f["stage"] == "league":
-                for k in order:
-                    fx(k)["result"] = None
-            elif f["id"] in ("QF1", "QF2"):
-                for k in ("SF", "F"):
-                    fx(k)["result"] = None
-            elif f["id"] == "SF":
+            if f["id"] in ("SF1", "SF2"):
                 fx("F")["result"] = None
             resolve_knockouts()
             save_tournament()
@@ -823,6 +788,7 @@ async def host_action(action: str, payload: dict):
         # the disk. Only ever accepted if it knows about MORE results.
         cand = payload.get("tournament")
         if isinstance(cand, dict) and isinstance(cand.get("fixtures"), list) \
+                and cand.get("format") == FORMAT \
                 and played_count(cand) > played_count(T) and Q["matchState"] not in ("countdown", "live"):
             T = cand
             T.setdefault("stats", {})
