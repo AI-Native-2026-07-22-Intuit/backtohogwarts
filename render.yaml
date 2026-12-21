@@ -12,5 +12,5 @@ services:
         sync: false          # Render will prompt you to type this
       - key: ALLOW_GUESTS
         value: "1"
-      - key: START_DATE
-        value: "2026-12-17"  # matchday 1; everything else is scheduled from it
+      - key: TOURNAMENT_DATE
+        value: "2026-12-21"  # semi-final day; the Final is the day after
