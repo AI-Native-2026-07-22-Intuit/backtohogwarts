@@ -321,7 +321,7 @@ async function rolePicker(){
   app.innerHTML=`<div class="screen"><div class="parchment-card stack center">
     <div class="deco" style="font-size:1.3rem;color:var(--ink)">⚡ Hogwarts Inter-House</div>
     <h1 class="title-xl deco" style="color:var(--ink);text-shadow:none">The Quidditch Cup</h1>
-    <p class="sub" style="color:var(--ink-soft)">Four houses · a league · quarter-finals, a semi and the Final</p>
+    <p class="sub" style="color:var(--ink-soft)">Four houses · two semi-finals · one Final</p>
     <div class="row"><button class="btn" onclick="pickPlayer()">I'm flying</button>
     <button class="btn ghost" style="color:var(--ink);border-color:var(--ink-soft)" onclick="ensureAudio();connectAsWatcher()">Just watching</button></div>
     <button class="btn ghost" style="color:var(--ink-soft);border:none;font-size:.8rem" onclick="pickHost()">I'm the host</button>
@@ -400,7 +400,7 @@ function fxCard(f,nx){
     foot = myRole==='host'
       ? `<span>${nx&&nx.id===f.id?'<b style="color:var(--gold-hi)">Next up</b>':''}</span><button class="btn sm" onclick="startMatch('${f.id}')">▶ Start match</button>`
       : `<span>${nx&&nx.id===f.id?'<b style="color:var(--gold-hi)">Next up</b>':''}</span>`;
-  } else if(f.stage!=='league'){ foot=`<span>Decided when ${f.stage==='qf'?'the league ends':'earlier rounds are played'}</span>`; }
+  } else if(f.stage!=='league'){ foot=`<span>Decided when both semi-finals are played</span>`; }
   const edit = myRole==='host'&&f.a&&f.b ? `<button class="edit" title="Enter or correct a score" onclick="editResult('${f.id}')">✎</button>` : '';
   return `<div class="${cls}">
     <div class="lbl"><span>${esc(f.label)}</span>${edit}</div>
@@ -471,7 +471,7 @@ function headerHtml(){
   if(myRole==='player'){
     const mn=myNext();
     sub = mn ? `You fly for ${pill(myHouse,true)} — your next match: <span class="mine">${mn.a===myHouse?esc(mn.b||mn.srcB):esc(mn.a||mn.srcA)}</span>, ${fmtDay(mn.date)}${mn.date===todayIso()?' (today)':''}. Keep this page open — the pitch appears when it starts.`
-             : `You fly for ${pill(myHouse,true)}. ${S.leagueDone?'Your tournament is over — cheer on the rest!':'Keep this page open — the pitch appears when your match starts.'}`;
+             : `You fly for ${pill(myHouse,true)}. Your tournament is over — cheer on the rest!`;
   } else if(myRole==='host'){
     const nx=nextUp();
     sub = nx ? `Next up: ${pill(nx.a,true)} v ${pill(nx.b,true)} — ${esc(nx.label)}. Check both houses have flyers online, then press Start.` : 'All matches played.';
@@ -487,11 +487,9 @@ function rulesHtml(){
       <li>Matches last ${Math.round(r.seconds/60)} minutes. Throw the Quaffle through one of the other house's three hoops: ${r.goal} points.</li>
       <li>Bludgers knock you off your broom for a couple of seconds and make you drop the Quaffle.</li>
       <li>The Golden Snitch appears with ${r.snitchAt} seconds left. Catching it is worth ${r.snitchPoints} and ends the match.</li>
-      <li><b>League:</b> every house plays every other house once. Win ${r.win} pts, draw ${r.draw}, loss ${r.loss}. Ties on the table: points difference, then points scored, then head-to-head.</li>
-      <li><b>Quarter-final 1 (Qualifier):</b> 1st v 2nd — the winner goes straight to the Final, the loser gets a second chance in the Semi-final.</li>
-      <li><b>Quarter-final 2 (Eliminator):</b> 3rd v 4th — the loser is out.</li>
-      <li><b>Semi-final:</b> loser of QF1 v winner of QF2. <b>Final:</b> winner of QF1 v winner of the Semi.</li>
-      <li>A knockout match level at full time goes to <b>golden goal</b> — the next score wins.</li>
+      <li><b>Semi-finals:</b> the four houses are drawn into two semi-finals at random.</li>
+      <li><b>Final:</b> the two semi-final winners play for the Cup.</li>
+      <li>There are no draws: a match level at full time goes to <b>golden goal</b> — the next score wins.</li>
     </ul></details>`;
 }
 function viewHub(){
@@ -503,10 +501,9 @@ function viewHub(){
     ${headerHtml()}
     <div class="hub-grid">
       <div class="card"><div class="sec-title">Fixtures &amp; results</div>${scheduleHtml()}
-        ${myRole==='host'&&!anyPlayed?`<div class="row" style="justify-content:flex-start;margin-top:4px"><button class="chip-btn" onclick="redraw()">🎲 Redraw the league pairings</button></div>`:''}
+        ${myRole==='host'&&!anyPlayed?`<div class="row" style="justify-content:flex-start;margin-top:4px"><button class="chip-btn" onclick="redraw()">🎲 Redraw the semi-finals</button></div>`:''}
       </div>
       <div class="stack">
-        <div class="card"><div class="sec-title">League table</div>${tableHtml()}</div>
         <div class="card"><div class="sec-title">Top flyers</div>${scorersHtml()}</div>
         <div class="card"><div class="sec-title">On the pitch right now</div>${hereHtml()}</div>
         <div class="card">${rulesHtml()}</div>
@@ -521,11 +518,11 @@ function startMatch(id){
   if((ca===0||cb===0)&&!confirm(`${ca===0?f.a:f.b} have nobody online yet. Start anyway?`)) return;
   ensureAudio(); sfx.whistle(); host('start_match',{id});
 }
-function redraw(){ if(confirm('Shuffle who plays whom in the league? (Only possible before any match is played.)')){ sfx.whoosh(); host('redraw'); } }
+function redraw(){ if(confirm('Shuffle who plays whom in the semi-finals? (Only possible before any match is played.)')){ sfx.whoosh(); host('redraw'); } }
 function editResult(id){
   const f=fxById(id); if(!f) return;
   const cur=f.result?`${f.result.score[f.a]}-${f.result.score[f.b]}`:'';
-  const v=prompt(`${f.label}\n${f.a} v ${f.b}\n\nType the score as  ${f.a}-${f.b}  (e.g. 170-40).\n`+(f.result?'Leave empty to clear this result'+(f.stage!=='final'?' (later knockout results that depend on it are cleared too)':'')+'.':''),cur);
+  const v=prompt(`${f.label}\n${f.a} v ${f.b}\n\nType the score as  ${f.a}-${f.b}  (e.g. 170-40).\n`+(f.result?'Leave empty to clear this result'+(f.stage!=='final'?' (the Final result is cleared too)':'')+'.':''),cur);
   if(v===null) return;
   if(!v.trim()){ if(f.result&&confirm('Clear this result?')) host('clear_result',{id}); return; }
   const m=v.trim().match(/^(\d+)\s*[-–:\s]\s*(\d+)$/); if(!m){ alert('Use the form 170-40'); return; }
